@@ -1,0 +1,11 @@
+go 1.21
+
+use (
+	./services/api-gateway
+	./services/ticketing
+	./services/user
+	./services/payment
+	./services/notification
+	./services/analytics
+	./shared
+)

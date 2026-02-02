@@ -1,0 +1,30 @@
+# Build stage
+FROM golang:1.21-alpine AS builder
+
+WORKDIR /app
+
+# Copy go.work and workspace modules
+COPY go.work .
+COPY shared/ ./shared/
+COPY services/analytics/ ./services/analytics/
+
+# Download dependencies
+WORKDIR /app/services/analytics
+RUN go mod download
+
+# Build the application
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o main ./cmd/server
+
+# Final stage
+FROM alpine:latest
+
+RUN apk --no-cache add ca-certificates
+
+WORKDIR /root/
+
+# Copy the binary from builder
+COPY --from=builder /app/services/analytics/main .
+
+EXPOSE 8085
+
+CMD ["./main"]

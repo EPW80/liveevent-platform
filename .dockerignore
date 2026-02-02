@@ -1,0 +1,70 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+!README.md
+docs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Build artifacts
+*.o
+*.a
+*.so
+bin/
+dist/
+build/
+
+# Test files
+*_test.go
+testdata/
+coverage.out
+*.test
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Dependencies (will be downloaded during build)
+vendor/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Deployment configs (not needed in images)
+deployments/k8s/
+scripts/
+
+# Docker files themselves
+docker-compose*.yml
+Dockerfile*
+.dockerignore
