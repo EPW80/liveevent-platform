@@ -11,7 +11,6 @@ import (
 	"github.com/liveevent-platform/shared/models"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 )
 
 // TestUserRepository_Create tests creating a user
@@ -176,29 +175,29 @@ func setupTestDB(t *testing.T) (*database.DB, func()) {
 
 	// Parse connection string and create config
 	// This is simplified - in practice you'd parse the URL properly
-	cfg := database.PostgresConfig{
-		Host:            "localhost",
-		Port:            5432,
-		User:            "postgres",
-		Password:        "postgres",
-		Database:        "liveevent_test",
-		SSLMode:         "disable",
-		MaxOpenConns:    5,
-		MaxIdleConns:    2,
-		ConnMaxLifetime: 5 * time.Minute,
-		ConnMaxIdleTime: 10 * time.Minute,
+	cfg := database.PgxConfig{
+		Host:              "localhost",
+		Port:              5432,
+		User:              "postgres",
+		Password:          "postgres",
+		Database:          "liveevent_test",
+		SSLMode:           "disable",
+		MaxConns:          5,
+		MinConns:          2,
+		MaxConnLifetime:   5 * time.Minute,
+		MaxConnIdleTime:   10 * time.Minute,
+		HealthCheckPeriod: 30 * time.Second,
 	}
 
-	// Create test logger
-	testLogger, _ := zap.NewDevelopment()
-
-	db, err := database.NewPostgresConnection(cfg, testLogger)
+	ctx := context.Background()
+	pgxDB, err := database.NewPgxConnection(ctx, cfg)
 	require.NoError(t, err)
+	db := database.NewDB(pgxDB)
 
 	cleanup := func() {
 		// Clean up test data
-		db.DB.Exec("TRUNCATE users, user_sessions CASCADE")
-		db.Close()
+		pgxDB.Exec(ctx, "TRUNCATE users, user_sessions CASCADE")
+		pgxDB.Close()
 	}
 
 	return db, cleanup

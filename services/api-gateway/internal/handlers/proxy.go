@@ -6,7 +6,6 @@ import (
 	"net/url"
 
 	"github.com/liveevent-platform/shared/logger"
-	"go.uber.org/zap"
 )
 
 // ProxyHandler handles proxying requests to backend services
@@ -35,7 +34,7 @@ func (p *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	proxyReq, err := http.NewRequest(r.Method, targetURL.String(), r.Body)
 	if err != nil {
-		logger.Error("Failed to create proxy request", zap.Error(err))
+		logger.WithError(err).Error("Failed to create proxy request")
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -51,7 +50,7 @@ func (p *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	client := &http.Client{}
 	resp, err := client.Do(proxyReq)
 	if err != nil {
-		logger.Error("Failed to proxy request", zap.Error(err))
+		logger.WithError(err).Error("Failed to proxy request")
 		http.Error(w, "Service unavailable", http.StatusServiceUnavailable)
 		return
 	}

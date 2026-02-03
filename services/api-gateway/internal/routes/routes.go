@@ -6,7 +6,6 @@ import (
 	"github.com/liveevent-platform/api-gateway/internal/handlers"
 	"github.com/liveevent-platform/shared/middleware"
 	"github.com/liveevent-platform/shared/logger"
-	"go.uber.org/zap"
 )
 
 // SetupRouter sets up the API Gateway routes
@@ -14,8 +13,8 @@ func SetupRouter(cfg *config.Config) *mux.Router {
 	router := mux.NewRouter()
 
 	// Apply global middleware
-	router.Use(middleware.Recovery)
-	router.Use(middleware.Logger)
+	router.Use(middleware.ErrorHandlingMiddleware())
+	router.Use(middleware.RequestLoggingMiddleware())
 	router.Use(middleware.CORS)
 
 	// Health check
@@ -34,7 +33,7 @@ func setupServiceProxies(router *mux.Router, cfg *config.Config) {
 		router.PathPrefix("/api/users").Handler(userProxy)
 		router.PathPrefix("/api/auth").Handler(userProxy)
 	} else {
-		logger.Error("Failed to create user service proxy", zap.Error(err))
+		logger.WithError(err).Error("Failed to create user service proxy")
 	}
 
 	// Ticketing Service
@@ -42,7 +41,7 @@ func setupServiceProxies(router *mux.Router, cfg *config.Config) {
 		router.PathPrefix("/api/events").Handler(ticketingProxy)
 		router.PathPrefix("/api/tickets").Handler(ticketingProxy)
 	} else {
-		logger.Error("Failed to create ticketing service proxy", zap.Error(err))
+		logger.WithError(err).Error("Failed to create ticketing service proxy")
 	}
 
 	// Payment Service
@@ -50,20 +49,20 @@ func setupServiceProxies(router *mux.Router, cfg *config.Config) {
 		router.PathPrefix("/api/payments").Handler(paymentProxy)
 		router.PathPrefix("/api/orders").Handler(paymentProxy)
 	} else {
-		logger.Error("Failed to create payment service proxy", zap.Error(err))
+		logger.WithError(err).Error("Failed to create payment service proxy")
 	}
 
 	// Notification Service
 	if notificationProxy, err := handlers.NewProxyHandler(cfg.NotificationServiceURL); err == nil {
 		router.PathPrefix("/api/notifications").Handler(notificationProxy)
 	} else {
-		logger.Error("Failed to create notification service proxy", zap.Error(err))
+		logger.WithError(err).Error("Failed to create notification service proxy")
 	}
 
 	// Analytics Service
 	if analyticsProxy, err := handlers.NewProxyHandler(cfg.AnalyticsServiceURL); err == nil {
 		router.PathPrefix("/api/analytics").Handler(analyticsProxy)
 	} else {
-		logger.Error("Failed to create analytics service proxy", zap.Error(err))
+		logger.WithError(err).Error("Failed to create analytics service proxy")
 	}
 }

@@ -1,8 +1,14 @@
+//go:build ignore
+// +build ignore
+
+// This file demonstrates PostgreSQL integration for the user service.
+// It is excluded from normal builds. To use it, rename mainWithDB to main
+// and remove the build tags, or run: go run -tags=ignore main_db.go
+
 package main
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -16,7 +22,6 @@ import (
 	"github.com/liveevent-platform/user/internal/config"
 	"github.com/liveevent-platform/user/internal/handlers"
 	userRepo "github.com/liveevent-platform/user/internal/repository/postgres"
-	"go.uber.org/zap"
 )
 
 // Example main function demonstrating PostgreSQL integration
@@ -25,23 +30,27 @@ func mainWithDB() {
 	cfg := config.Load()
 
 	// Initialize logger
-	if err := logger.Initialize("user-service", cfg.Base.IsDevelopment()); err != nil {
-		panic(fmt.Sprintf("Failed to initialize logger: %v", err))
-	}
-	defer logger.Sync()
+	logger.InitGlobal(logger.Config{
+		Level:       "info",
+		Service:     "user-service",
+		Environment: cfg.Base.Environment,
+		PrettyPrint: cfg.Base.IsDevelopment(),
+	})
 
-	logger.Info("Starting User Service with PostgreSQL",
-		zap.String("port", cfg.Base.Port),
-		zap.String("environment", cfg.Base.Environment),
-	)
+	logger.GetLogger().WithFields(map[string]interface{}{
+		"port":        cfg.Base.Port,
+		"environment": cfg.Base.Environment,
+	}).Info("Starting User Service with PostgreSQL")
 
 	// Initialize database connection
+	ctx := context.Background()
 	dbConfig := config.LoadDatabaseConfig()
-	db, err := database.NewPostgresConnection(dbConfig, logger.GetLogger())
+	pgxDB, err := database.NewPgxConnection(ctx, dbConfig)
 	if err != nil {
-		logger.Fatal("Failed to connect to database", zap.Error(err))
+		logger.GetLogger().WithError(err).Fatal("Failed to connect to database")
 	}
-	defer db.Close()
+	defer pgxDB.Close()
+	db := database.NewDB(pgxDB)
 
 	// Initialize repositories
 	userRepository := userRepo.NewUserRepository(db)
@@ -54,8 +63,8 @@ func mainWithDB() {
 	router := mux.NewRouter()
 
 	// Apply global middleware
-	router.Use(middleware.Recovery)
-	router.Use(middleware.Logger)
+	router.Use(middleware.ErrorHandlingMiddleware())
+	router.Use(middleware.RequestLoggingMiddleware())
 	router.Use(middleware.CORS)
 
 	// Health check
@@ -79,9 +88,9 @@ func mainWithDB() {
 
 	// Start server in a goroutine
 	go func() {
-		logger.Info("User Service listening", zap.String("port", cfg.Base.Port))
+		logger.WithField("port", cfg.Base.Port).Info("User Service listening")
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			logger.Fatal("Server failed to start", zap.Error(err))
+			logger.WithError(err).Fatal("Server failed to start")
 		}
 	}()
 
@@ -96,7 +105,7 @@ func mainWithDB() {
 	defer cancel()
 
 	if err := server.Shutdown(ctx); err != nil {
-		logger.Fatal("Server forced to shutdown", zap.Error(err))
+		logger.WithError(err).Fatal("Server forced to shutdown")
 	}
 
 	logger.Info("Server exited")

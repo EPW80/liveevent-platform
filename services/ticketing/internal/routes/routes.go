@@ -14,8 +14,8 @@ func SetupRouter(cfg *config.Config) *mux.Router {
 	router := mux.NewRouter()
 
 	// Apply global middleware
-	router.Use(middleware.Recovery)
-	router.Use(middleware.Logger)
+	router.Use(middleware.ErrorHandlingMiddleware())
+	router.Use(middleware.RequestLoggingMiddleware())
 	router.Use(middleware.CORS)
 
 	// Health check

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -12,7 +11,6 @@ import (
 	"github.com/liveevent-platform/api-gateway/internal/config"
 	"github.com/liveevent-platform/api-gateway/internal/routes"
 	"github.com/liveevent-platform/shared/logger"
-	"go.uber.org/zap"
 )
 
 func main() {
@@ -20,15 +18,17 @@ func main() {
 	cfg := config.Load()
 
 	// Initialize logger
-	if err := logger.Initialize("api-gateway", cfg.Base.IsDevelopment()); err != nil {
-		panic(fmt.Sprintf("Failed to initialize logger: %v", err))
-	}
-	defer logger.Sync()
+	logger.InitGlobal(logger.Config{
+		Level:       "info",
+		Service:     "api-gateway",
+		Environment: cfg.Base.Environment,
+		PrettyPrint: cfg.Base.IsDevelopment(),
+	})
 
-	logger.Info("Starting API Gateway",
-		zap.String("port", cfg.Base.Port),
-		zap.String("environment", cfg.Base.Environment),
-	)
+	logger.WithFields(map[string]interface{}{
+		"port":        cfg.Base.Port,
+		"environment": cfg.Base.Environment,
+	}).Info("Starting API Gateway")
 
 	// Setup router
 	router := routes.SetupRouter(cfg)
@@ -44,9 +44,9 @@ func main() {
 
 	// Start server in a goroutine
 	go func() {
-		logger.Info("API Gateway listening", zap.String("port", cfg.Base.Port))
+		logger.WithField("port", cfg.Base.Port).Info("API Gateway listening")
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			logger.Fatal("Server failed to start", zap.Error(err))
+			logger.WithError(err).Fatal("Server failed to start")
 		}
 	}()
 
@@ -61,7 +61,7 @@ func main() {
 	defer cancel()
 
 	if err := server.Shutdown(ctx); err != nil {
-		logger.Fatal("Server forced to shutdown", zap.Error(err))
+		logger.WithError(err).Fatal("Server forced to shutdown")
 	}
 
 	logger.Info("Server exited")

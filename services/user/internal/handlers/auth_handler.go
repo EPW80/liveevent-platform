@@ -9,7 +9,6 @@ import (
 	"github.com/liveevent-platform/shared/logger"
 	"github.com/liveevent-platform/shared/models"
 	"github.com/liveevent-platform/shared/repository"
-	"go.uber.org/zap"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -49,7 +48,7 @@ type AuthResponse struct {
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		logger.Error("Failed to decode register request", zap.Error(err))
+		logger.WithError(err).Error("Failed to decode register request")
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
@@ -63,7 +62,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	// Hash password
 	passwordHash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		logger.Error("Failed to hash password", zap.Error(err))
+		logger.WithError(err).Error("Failed to hash password")
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
@@ -82,7 +81,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.userRepo.Create(r.Context(), user); err != nil {
-		logger.Error("Failed to create user", zap.Error(err))
+		logger.WithError(err).Error("Failed to create user")
 		http.Error(w, "Failed to create user", http.StatusInternalServerError)
 		return
 	}
@@ -102,7 +101,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		logger.Error("Failed to decode login request", zap.Error(err))
+		logger.WithError(err).Error("Failed to decode login request")
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
@@ -110,14 +109,14 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// Get user by email
 	user, err := h.userRepo.GetByEmail(r.Context(), req.Email)
 	if err != nil {
-		logger.Error("Failed to get user", zap.Error(err))
+		logger.WithError(err).Error("Failed to get user")
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 		return
 	}
 
 	// Verify password
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		logger.Error("Invalid password", zap.Error(err))
+		logger.WithError(err).Error("Invalid password")
 		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
 		return
 	}
@@ -132,7 +131,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.userRepo.CreateSession(r.Context(), session); err != nil {
-		logger.Error("Failed to create session", zap.Error(err))
+		logger.WithError(err).Error("Failed to create session")
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
